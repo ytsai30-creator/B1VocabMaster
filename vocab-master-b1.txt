@@ -1,0 +1,352 @@
+老師沒問題！這是一個非常關鍵的確認。為了確保學生每次打開練習時，都能**專注在還不熟悉的單字**，且**不會一直重複已經會的字**，我已經在程式碼中植入了「智慧記憶功能 (Smart Memory)」。
+
+以下是針對您的需求所做的**最終邏輯確認**與**操作指引**：
+
+### ✅ 1. 系統功能確認 (已寫入程式碼)
+
+* **自動過濾已會單字**：系統會將學生在「翻譯填空 (Tab 4)」答對的單字記錄到瀏覽器的 `localStorage` 中。下次學生點擊「START」時，這些單字會被自動剔除。
+* **隨機組合出題**：系統會從剩下的單字庫中，隨機抽取 15 個組成新的練習清單，確保每次順序和組合都不同。
+* **全部精熟後的機制**：如果學生太優秀，15 個單字全都學會了，系統會跳出恭喜訊息，並自動重置紀錄，讓學生進行總複習。
+
+### 📢 2. 給學生的操作提醒 (請務必傳達)
+
+為了確保這個「智慧記憶」能正常運作，請提醒學生：
+
+> 📱 **Anny 老師的小叮嚀：**
+> 1. **請使用同一個裝置與瀏覽器**：例如都用手機的 Chrome 或 Safari。如果你換了電腦或用無痕模式 (Incognito)，學習紀錄就會找不到喔！
+> 2. **不要清除瀏覽紀錄**：網頁會把你的進度存在瀏覽器的快取中，清除後進度會歸零。
+> 3. **每天練習不同組合**：每次按「START」都會出現不同的單字，直到這冊單字全部精熟為止！
+> 
+> 
+
+---
+
+### 🚀 B1 Vocabulary Master (智慧記憶最終版)
+
+這是整合了**智慧過濾**、**隨機抽題**與**所有教學功能**的最終完整代碼。
+
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>B1 Vocabulary Master | Anny</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'pop-bg': '#FFF9E6', 'pop-pink': '#FF6B6B', 'pop-yellow': '#FFD93D',
+                        'pop-green': '#6BCB77', 'pop-blue': '#4D96FF', 'pop-purple': '#9D4EDD', 'pop-dark': '#2D3436'
+                    },
+                    fontFamily: { sans: ['"Fredoka"', '"Noto Sans TC"', 'sans-serif'] },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #FFF9E6;
+            background-image: radial-gradient(#FFD93D 10%, transparent 11%), radial-gradient(#FF6B6B 10%, transparent 11%);
+            background-size: 50px 50px; background-position: 0 0, 25px 25px;
+        }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); border: 4px solid #fff; box-shadow: 8px 8px 0px rgba(0,0,0,0.1); }
+        .tab-btn { transition: all 0.2s; white-space: nowrap; }
+        .tab-btn.active { transform: translateY(-4px); box-shadow: 0 4px 0px rgba(0,0,0,0.2); color: white; }
+        
+        .tab-btn[data-color="pink"].active { background-color: #FF6B6B; box-shadow: 0 4px 0 #c94545; }
+        .tab-btn[data-color="yellow"].active { background-color: #FFD93D; color: #5c4000; box-shadow: 0 4px 0 #cfa50a; }
+        .tab-btn[data-color="green"].active { background-color: #6BCB77; box-shadow: 0 4px 0 #46a051; }
+        .tab-btn[data-color="blue"].active { background-color: #4D96FF; box-shadow: 0 4px 0 #2264c7; }
+        .tab-btn[data-color="purple"].active { background-color: #9D4EDD; box-shadow: 0 4px 0 #6e27ad; }
+
+        .btn-opt { background: white; border: 3px solid #eee; transition: all 0.1s; }
+        .btn-opt:active { transform: scale(0.95); }
+        .match-card { background: white; border-bottom: 6px solid #eee; transition: all 0.2s; cursor: pointer; }
+        .match-card.selected { border-color: #FFD93D; background: #fffbe6; transform: translateY(4px); border-bottom-width: 2px; }
+        .match-card.matched { opacity: 0; pointer-events: none; transform: scale(0); }
+
+        .inline-input {
+            border: none; border-bottom: 3px solid #9D4EDD; background: #f3e8ff; color: #9D4EDD;
+            font-weight: 900; text-align: center; padding: 0 10px; margin: 0 5px; outline: none;
+            font-family: inherit; font-size: inherit; display: inline-block; min-width: 120px; transition: all 0.3s;
+        }
+        .inline-input:focus { background: #e0c3fc; border-bottom-color: #7b2cbf; }
+        .inline-input.correct { background: #dcfce7; color: #16a34a; border-bottom-color: #16a34a; }
+        .inline-input.wrong { background: #fee2e2; color: #dc2626; border-bottom-color: #dc2626; animation: shake 0.4s; }
+        @keyframes shake { 0%, 100% {transform: translateX(0);} 25% {transform: translateX(-5px);} 75% {transform: translateX(5px);} }
+
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px); z-index: 2000; display: none; flex-direction: column; justify-content: center; align-items: center; padding: 20px;
+        }
+        .overlay.active { display: flex; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        @media print {
+            body { background: white; background-image: none; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .glass-panel { box-shadow: none; border: none; }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 flex flex-col items-center">
+
+    <div class="w-full max-w-4xl">
+        <header class="glass-panel rounded-[2rem] p-6 mb-6 text-center no-print relative">
+            <h1 class="text-4xl font-black text-pop-pink mb-1 tracking-tight">Vocab Master B1</h1>
+            <p class="text-gray-400 font-bold">互動式單字學習平台</p>
+            <div id="mastery-badge" class="absolute top-6 right-6 bg-pop-green text-white px-3 py-1 rounded-full text-xs font-bold hidden md:block">
+                已精熟: <span id="mastered-count">0</span>
+            </div>
+        </header>
+
+        <nav class="flex overflow-x-auto pb-2 gap-3 mb-4 no-print px-2 md:justify-center">
+            <button onclick="switchTab(0)" class="tab-btn active bg-white text-gray-600 px-6 py-3 rounded-2xl font-black text-lg shadow-sm" data-color="pink" id="tab-0">看英選中</button>
+            <button onclick="switchTab(1)" class="tab-btn bg-white text-gray-600 px-6 py-3 rounded-2xl font-black text-lg shadow-sm" data-color="yellow" id="tab-1">配對練習</button>
+            <button onclick="switchTab(2)" class="tab-btn bg-white text-gray-600 px-6 py-3 rounded-2xl font-black text-lg shadow-sm" data-color="green" id="tab-2">聽英拼寫</button>
+            <button onclick="switchTab(3)" class="tab-btn bg-white text-gray-600 px-6 py-3 rounded-2xl font-black text-lg shadow-sm" data-color="blue" id="tab-3">看中拼寫</button>
+            <button onclick="switchTab(4)" class="tab-btn bg-white text-gray-600 px-6 py-3 rounded-2xl font-black text-lg shadow-sm" data-color="purple" id="tab-4">翻譯填空</button>
+            <button onclick="switchTab(5)" class="tab-btn bg-gray-800 text-white px-6 py-3 rounded-2xl font-black text-lg shadow-sm" id="tab-5">成果報告</button>
+        </nav>
+
+        <main class="glass-panel rounded-[2.5rem] p-6 min-h-[550px] flex flex-col relative bg-white/80">
+            <div id="start-screen" class="text-center my-auto">
+                <div class="text-7xl mb-6 animate-bounce">🎓</div>
+                <h2 class="text-3xl font-black text-pop-dark mb-4">準備好開始挑戰了嗎？</h2>
+                <p class="text-gray-500 mb-8 font-bold">系統將從題庫隨機抽出 15 個<br>「你不熟悉」的單字</p>
+                <button onclick="startApp()" class="px-12 py-4 bg-pop-blue text-white text-2xl font-black rounded-2xl shadow-[0_6px_0_#2264c7] hover:translate-y-1 transition-all">START</button>
+                <div class="mt-6 text-sm text-gray-400">
+                    <span id="db-info">載入中...</span> | <button onclick="resetData()" class="underline hover:text-pop-pink">重置所有進度</button>
+                </div>
+            </div>
+            <div id="game-content" class="hidden w-full h-full flex-1 flex flex-col justify-center"></div>
+        </main>
+    </div>
+
+    <div id="fbOverlay" class="overlay">
+        <div class="bg-white rounded-[2rem] p-8 w-full max-w-lg shadow-2xl relative animate-[bounce_0.5s]">
+            <div id="fbStatus" class="text-center text-3xl font-black mb-6"></div>
+            <div id="fbContent" class="space-y-4 text-left"></div>
+            <button onclick="nextQuestion()" class="w-full bg-gray-800 text-white text-xl font-black py-4 rounded-2xl mt-8 shadow-lg hover:scale-[1.02] transition">NEXT <i class="fas fa-arrow-right ml-2"></i></button>
+        </div>
+    </div>
+
+<script>
+    // --- Database ---
+    const FULL_DB = [
+        { w: "accomplish", p: "vt.", m: "實現；達成", collo: "accomplish a goal", collo_cn: "達成目標", c: "She worked hard to accomplish a goal she set last year.", t: "她努力工作以達成她去年設定的目標。" },
+        { w: "anxiety", p: "n.", m: "焦慮；不安", collo: "suffer from anxiety", collo_cn: "飽受焦慮之苦", c: "He began to suffer from anxiety before the big test.", t: "他在大考前開始感到焦慮。" },
+        { w: "benefit", p: "vt.", m: "使受益", collo: "benefit from", collo_cn: "從...受益", c: "Many students will benefit from the new library.", t: "許多學生將從新圖書館中受益。" },
+        { w: "deadline", p: "n.", m: "截止日期", collo: "meet a deadline", collo_cn: "趕上截止日期", c: "We worked overtime to meet a deadline.", t: "我們加班工作以趕上截止日期。" },
+        { w: "effective", p: "adj.", m: "有效的", collo: "an effective way", collo_cn: "一種有效的方法", c: "Reading is an effective way to learn vocabulary.", t: "閱讀是學習單字的一種有效方法。" },
+        { w: "responsible", p: "adj.", m: "負責的", collo: "be responsible for", collo_cn: "對...負責", c: "You should be responsible for your own actions.", t: "你應該對你自己的行為負責。" },
+        { w: "opportunity", p: "n.", m: "機會", collo: "take an opportunity", collo_cn: "把握機會", c: "He decided to take an opportunity to study abroad.", t: "他決定把握機會出國留學。" },
+        { w: "significant", p: "adj.", m: "顯著的", collo: "significant change", collo_cn: "顯著的改變", c: "There was a significant change in the weather.", t: "天氣有了顯著的變化。" },
+        { w: "determine", p: "vt.", m: "決定", collo: "determine to", collo_cn: "下定決心去...", c: "She did determine to finish the project on time.", t: "她確實決心準時完成專案。" },
+        { w: "improve", p: "vt.", m: "改善", collo: "improve skills", collo_cn: "增進技能", c: "Practice helps to improve skills quickly.", t: "練習有助於快速改善技能。" },
+        { w: "valuable", p: "adj.", m: "珍貴的", collo: "valuable advice", collo_cn: "寶貴的建議", c: "The teacher gave me valuable advice yesterday.", t: "老師昨天給了我寶貴的建議。" },
+        { w: "solution", p: "n.", m: "解決辦法", collo: "find a solution", collo_cn: "找到解決辦法", c: "We must find a solution to this problem.", t: "我們必須找到這個問題的解決辦法。" },
+        { w: "environment", p: "n.", m: "環境", collo: "protect the environment", collo_cn: "保護環境", c: "It is important to protect the environment.", t: "保護環境很重要。" },
+        { w: "influence", p: "n.", m: "影響", collo: "have an influence on", collo_cn: "對...有影響", c: "Parents have an influence on their children.", t: "父母對他們的孩子有影響。" },
+        { w: "poverty", p: "n.", m: "貧窮", collo: "live in poverty", collo_cn: "生活貧困", c: "Too many people still live in poverty.", t: "太多人仍然生活在貧窮中。" },
+        { w: "adapt", p: "v.", m: "適應", collo: "adapt to", collo_cn: "適應...", c: "It takes time to adapt to a new school.", t: "適應新學校需要時間。" },
+        { w: "behavior", p: "n.", m: "行為", collo: "good behavior", collo_cn: "良好的行為", c: "The boy was praised for his good behavior.", t: "這男孩因良好的行為受到表揚。" },
+        { w: "career", p: "n.", m: "職業生涯", collo: "career path", collo_cn: "職涯路徑", c: "Choosing a career path is difficult.", t: "選擇職業道路很困難。" },
+        { w: "mental", p: "adj.", m: "心理的", collo: "mental health", collo_cn: "心理健康", c: "Exercise is good for your mental health.", t: "運動對你的心理健康有益。" },
+        { w: "threaten", p: "v.", m: "威脅", collo: "threaten to", collo_cn: "威脅要...", c: "The clouds threaten to rain soon.", t: "烏雲威脅著快要下雨了。" }
+    ];
+
+    // --- State & Memory ---
+    let sessionWords = [];
+    let curTab = 0;
+    let idx = 0;
+    let finished = { 0:[], 1:[], 2:[], 3:[], 4:[] };
+    let matchCards = [], firstCard = null, matchPairsFound = 0;
+    let mastered = JSON.parse(localStorage.getItem('anny_mastered_words')) || [];
+
+    // --- Initialization ---
+    document.getElementById('mastered-count').innerText = mastered.length;
+    document.getElementById('db-info').innerText = `總單字: ${FULL_DB.length} | 已精熟: ${mastered.length}`;
+
+    // --- Core Logic ---
+    function startApp() {
+        // 1. Filter out words that are already in 'mastered' array
+        let available = FULL_DB.filter(w => !mastered.includes(w.w));
+        
+        // 2. If student learned all words, ask to reset
+        if (available.length === 0) {
+            if(confirm("恭喜！你已經精熟了題庫中的所有單字！\n是否要重置紀錄，重新複習？")) {
+                resetData();
+            }
+            return;
+        }
+
+        // 3. Randomly pick up to 15 words from the available list
+        sessionWords = available.sort(() => 0.5 - Math.random()).slice(0, 15);
+        finished = { 0:[], 1:[], 2:[], 3:[], 4:[] };
+        
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-content').classList.remove('hidden');
+        switchTab(0);
+    }
+
+    function switchTab(t) {
+        curTab = t;
+        idx = 0;
+        document.querySelectorAll('.tab-btn').forEach((b, i) => {
+            if(i===t) b.classList.add('active');
+            else b.classList.remove('active');
+        });
+        matchPairsFound = 0; firstCard = null;
+        render();
+    }
+
+    function render() {
+        const area = document.getElementById('game-content');
+        const word = sessionWords[idx];
+        
+        if (curTab === 5) { renderReport(area); return; }
+
+        // Session Complete Check
+        if (idx >= sessionWords.length && curTab !== 1) {
+            area.innerHTML = `<div class="text-center"><div class="text-8xl mb-6">🎉</div><h2 class="text-4xl font-black text-gray-800 mb-4">本階段挑戰完成！</h2><p class="text-xl text-gray-500 mb-8">做得好！請點擊上方按鈕進入下一關。</p></div>`;
+            return;
+        }
+
+        // Tab 0: Meaning
+        if (curTab === 0) {
+            let opts = shuffle([word.m, "增加;擴大", "背景;環境", "發展;進化"]).slice(0, 4);
+            if(!opts.includes(word.m)) opts[0] = word.m;
+            opts = shuffle(opts);
+            area.innerHTML = `
+                <div class="text-center mb-8"><span class="inline-block bg-pop-pink/10 text-pop-pink px-4 py-1 rounded-full font-black text-lg mb-4">Question ${idx+1} / ${sessionWords.length}</span><h2 class="text-6xl font-black text-gray-800 mb-6">${word.w}</h2><button onclick="playVoice('${word.w}')" class="w-16 h-16 bg-pop-pink text-white rounded-full text-2xl shadow-lg hover:scale-110 transition"><i class="fas fa-volume-up"></i></button></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${opts.map(o => `<button onclick="checkMeaning('${o}', '${word.m}')" class="btn-opt py-6 rounded-2xl text-2xl font-bold text-gray-600 hover:border-pop-pink hover:text-pop-pink">${o}</button>`).join('')}</div>`;
+        }
+        // Tab 1: Matching
+        else if (curTab === 1) {
+            if (idx === 0 && matchPairsFound === 0) {
+                const subset = sessionWords.slice(0, 8); // Max 8 pairs for space
+                let cards = [];
+                subset.forEach((w, i) => { cards.push({ id: i, type: 'en', val: w.w }); cards.push({ id: i, type: 'zh', val: w.m }); });
+                matchCards = shuffle(cards);
+                let gridHtml = `<div class="grid grid-cols-4 gap-3 h-full content-center">`;
+                matchCards.forEach((c, i) => { gridHtml += `<div id="card-${i}" onclick="cardClick(${i})" class="match-card h-24 flex items-center justify-center rounded-xl text-sm md:text-xl font-bold text-gray-700 shadow-sm select-none p-2 text-center break-words leading-tight hover:shadow-md">${c.val}</div>`; });
+                gridHtml += `</div>`;
+                area.innerHTML = `<div class="text-center mb-6 font-bold text-gray-400 text-xl">配對消除遊戲 (8 Pairs)</div>` + gridHtml;
+            }
+        }
+        // Tab 2: Listen
+        else if (curTab === 2) {
+            setTimeout(() => playVoice(word.w), 500);
+            area.innerHTML = `
+                <div class="text-center mb-12 mt-8"><button onclick="playVoice('${word.w}')" class="w-32 h-32 bg-pop-green text-white rounded-full text-5xl shadow-xl hover:scale-110 transition mb-8 animate-[bounce_2s_infinite]"><i class="fas fa-volume-up"></i></button><p class="text-gray-400 font-bold text-xl">請聽發音並輸入單字</p></div>
+                <input type="text" id="spellIn" class="w-full text-center text-5xl font-black border-b-8 border-gray-100 focus:border-pop-green outline-none bg-transparent py-4 mb-10 text-gray-700" placeholder="TYPE HERE..." autocomplete="off">
+                <button onclick="checkSpelling()" class="w-full bg-pop-green text-white py-4 rounded-2xl font-black text-2xl shadow-lg hover:translate-y-1 transition">CHECK</button>`;
+        }
+        // Tab 3: Chinese to English
+        else if (curTab === 3) {
+            area.innerHTML = `
+                <div class="text-center mb-12 mt-8"><h2 class="text-5xl font-black text-pop-blue mb-4">${word.m}</h2><p class="text-gray-400 font-bold text-xl">請輸入對應的英文單字</p></div>
+                <input type="text" id="spellIn3" class="w-full text-center text-5xl font-black border-b-8 border-gray-100 focus:border-pop-blue outline-none bg-transparent py-4 mb-10 text-gray-700" placeholder="TYPE HERE..." autocomplete="off">
+                <button onclick="checkSpelling3()" class="w-full bg-pop-blue text-white py-4 rounded-2xl font-black text-2xl shadow-lg hover:translate-y-1 transition">CHECK</button>`;
+        }
+        // Tab 4: Translation Gap Fill
+        else if (curTab === 4) {
+            const regex = new RegExp(word.collo, "i");
+            const inputHtml = `<input type="text" id="gapIn" class="inline-input" placeholder="" autocomplete="off" onkeydown="if(event.key==='Enter') checkGap()">`;
+            const qSentence = word.c.replace(regex, inputHtml);
+            area.innerHTML = `
+                <div class="w-full max-w-3xl mx-auto mt-10"><div class="bg-white p-10 rounded-[3rem] border-8 border-pop-purple shadow-xl text-center"><h3 class="text-2xl md:text-3xl font-black text-gray-700 mb-8 leading-normal">${word.t}</h3><div class="text-xl md:text-3xl font-medium text-gray-500 font-sans leading-loose bg-purple-50 p-6 rounded-3xl">${qSentence}</div><button onclick="checkGap()" class="mt-10 bg-pop-purple text-white px-12 py-4 rounded-2xl font-black text-xl shadow-lg hover:scale-105 transition">確認答案</button></div></div>`;
+            setTimeout(() => document.getElementById('gapIn').focus(), 300);
+        }
+    }
+
+    // --- Report ---
+    function renderReport(area) {
+        const tasks = [ { id: 0, label: '看英選中', color: 'pop-pink', border: 'border-pop-pink' }, { id: 2, label: '聽英拼寫', color: 'pop-green', border: 'border-pop-green' }, { id: 3, label: '看中拼寫', color: 'pop-blue', border: 'border-pop-blue' }, { id: 4, label: '翻譯填空', color: 'pop-purple', border: 'border-pop-purple' } ];
+        let html = `<div class="text-center mb-8"><h2 class="text-4xl font-black text-gray-800 mb-2">Learning Milestone</h2><p class="text-gray-400">本次練習成果總結</p></div><div class="space-y-5 max-w-2xl mx-auto">`;
+        tasks.forEach(t => {
+            const count = finished[t.id].length; const total = sessionWords.length; const pct = (count/total)*100;
+            html += `<div class="bg-white p-6 rounded-[2rem] shadow-sm border-l-[16px] ${t.border}"><div class="flex justify-between items-end mb-2"><h3 class="text-2xl font-black text-gray-700">${t.label}</h3><div class="text-right"><span class="text-4xl font-black text-${t.color}">${count}</span><span class="text-gray-300 text-xl font-bold"> / ${total}</span></div></div><div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden"><div class="bg-${t.color} h-full transition-all" style="width:${pct}%"></div></div></div>`;
+        });
+        html += `</div><button onclick="window.print()" class="mt-10 w-full bg-gray-800 text-white py-4 rounded-2xl font-black text-xl shadow-lg hover:bg-black transition no-print"><i class="fas fa-print mr-2"></i> 列印成績單</button>`;
+        area.innerHTML = html;
+    }
+
+    // --- Validation ---
+    function checkMeaning(ans, correct) { showFeedback(ans === correct, 0); }
+    function cardClick(i) {
+        const cardEl = document.getElementById(`card-${i}`);
+        if (cardEl.classList.contains('matched') || cardEl.classList.contains('selected')) return;
+        cardEl.classList.add('selected');
+        if (!firstCard) { firstCard = { idx: i, data: matchCards[i] }; } 
+        else {
+            if (firstCard.data.id === matchCards[i].id && firstCard.data.type !== matchCards[i].type) {
+                setTimeout(() => { document.getElementById(`card-${firstCard.idx}`).classList.add('matched'); document.getElementById(`card-${i}`).classList.add('matched'); firstCard = null; matchPairsFound++; if(matchPairsFound >= 8) document.getElementById('game-content').innerHTML = `<div class="text-center mt-20"><h2 class="text-4xl font-black text-pop-yellow animate-bounce">全數配對成功！🎉</h2></div>`; }, 300);
+            } else { setTimeout(() => { document.getElementById(`card-${firstCard.idx}`).classList.remove('selected'); document.getElementById(`card-${i}`).classList.remove('selected'); firstCard = null; }, 800); }
+        }
+    }
+    function checkSpelling() { const val = document.getElementById('spellIn').value.trim().toLowerCase(); showFeedback(val === sessionWords[idx].w.toLowerCase(), 2); }
+    function checkSpelling3() { const val = document.getElementById('spellIn3').value.trim().toLowerCase(); showFeedback(val === sessionWords[idx].w.toLowerCase(), 3); }
+    function checkGap() {
+        const input = document.getElementById('gapIn');
+        const val = input.value.trim().toLowerCase();
+        const correct = sessionWords[idx].collo.toLowerCase();
+        if (val === correct) { input.classList.add('correct'); input.disabled = true; setTimeout(() => showFeedback(true, 4), 500); } 
+        else { input.classList.add('wrong'); setTimeout(() => input.classList.remove('wrong'), 500); setTimeout(() => showFeedback(false, 4), 800); }
+    }
+
+    // --- Feedback & Mastery Tracking ---
+    function showFeedback(ok, type) {
+        const overlay = document.getElementById('fbOverlay');
+        const status = document.getElementById('fbStatus');
+        const content = document.getElementById('fbContent');
+        const word = sessionWords[idx];
+
+        if(ok) {
+            finished[type].push(word.w);
+            status.innerHTML = `<span class="text-pop-green">✅ Correct!</span>`;
+            playVoice(word.w);
+            
+            // Smart Memory: Only mark mastered if completed in the hardest tab (Tab 4)
+            if (type === 4 && !mastered.includes(word.w)) {
+                mastered.push(word.w);
+                localStorage.setItem('anny_mastered_words', JSON.stringify(mastered));
+                document.getElementById('mastered-count').innerText = mastered.length;
+            }
+        } else {
+            status.innerHTML = `<span class="text-pop-pink">❌ Try Again!</span>`;
+        }
+
+        if (type === 0) {
+            const regex = new RegExp(word.collo, "gi");
+            const highlightedSent = word.c.replace(regex, `<span class="text-pop-purple font-bold">${word.collo}</span>`);
+            content.innerHTML = `
+                <div class="bg-pop-bg border-2 border-pop-pink rounded-2xl p-6 text-center mb-4"><h2 class="text-4xl font-black text-pop-dark mb-2">${word.w}</h2><p class="text-xl font-bold text-pop-pink"><span class="text-gray-400 text-lg mr-2 italic">${word.p}</span>${word.m}</p></div>
+                <div class="bg-gray-50 p-4 rounded-xl text-left"><p class="text-xs font-bold text-gray-400 uppercase mb-2">Collocation & Example</p><div class="mb-3"><span class="text-lg font-black text-pop-purple block">${word.collo}</span><span class="text-sm font-bold text-gray-500">${word.collo_cn}</span></div><div class="border-t border-gray-200 pt-2"><p class="text-base font-medium text-gray-700 leading-relaxed mb-1">${highlightedSent}</p><p class="text-xs text-gray-400">${word.t}</p></div></div>`;
+        } else if (type === 4) {
+             content.innerHTML = `<div class="text-center mb-6"><p class="text-gray-400 font-bold mb-2">正確答案</p><p class="text-2xl font-black text-pop-purple">${word.collo}</p></div><div class="bg-gray-50 p-4 rounded-xl border-l-4 border-pop-purple"><p class="text-lg font-bold text-gray-600">${word.c}</p><p class="text-sm text-gray-400 mt-2">${word.t}</p></div>`;
+        } else {
+            content.innerHTML = ok ? "" : `<div class="text-center"><p class="text-gray-400 font-bold">正確拼寫</p><p class="text-4xl font-black text-pop-blue mt-2 tracking-widest">${word.w}</p></div>`;
+        }
+        overlay.classList.add('active');
+    }
+
+    function nextQuestion() { document.getElementById('fbOverlay').classList.remove('active'); idx++; render(); }
+    function resetData() { if(confirm("確定要重置所有學習進度嗎？")) { localStorage.removeItem('anny_mastered_words'); location.reload(); } }
+    function shuffle(a) { return a.sort(() => 0.5 - Math.random()); }
+    function playVoice(t) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; window.speechSynthesis.speak(u); }
+</script>
+</body>
+</html>
+
+```
